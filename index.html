@@ -841,12 +841,19 @@
         async function sbUpsertUser(user) {
             if (!supabaseClient) return;
             try {
-                await supabaseClient.from('users').upsert({
+                const { error } = await supabaseClient.from('users').upsert({
                     id: user.id, name: user.name, email: user.email,
                     password_hash: user.password, role: user.role || 'member',
                     status: user.status || 'active', categories: user.categories || []
                 });
-            } catch (e) { console.warn('sbUpsertUser:', e); }
+                if (error) {
+                    console.error('sbUpsertUser error:', error);
+                    showToast('Gagal simpan member ke Supabase: ' + error.message, 'error');
+                }
+            } catch (e) {
+                console.warn('sbUpsertUser:', e);
+                showToast('Koneksi Supabase gagal saat menyimpan member.', 'error');
+            }
         }
         async function sbDeleteUser(id) {
             if (!supabaseClient) return;
