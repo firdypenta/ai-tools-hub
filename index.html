@@ -147,21 +147,6 @@
                     Masuk ke Aplikasi
                 </button>
             </form>
-
-            <!-- Info Akun Demo untuk Uji Coba -->
-            <div class="mt-6 pt-5 border-t border-slate-100">
-                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider text-center mb-2">Akun Demo Cepat</p>
-                <div class="grid grid-cols-2 gap-2">
-                    <button onclick="quickLogin('admin@demo.com', 'admin123')" class="text-xs p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition text-left">
-                        <span class="block font-bold text-slate-900"><i class="fa-solid fa-shield-halved text-brand-600 mr-1"></i>Admin</span>
-                        <span class="text-[10px] text-slate-500">admin@demo.com</span>
-                    </button>
-                    <button onclick="quickLogin('budi@demo.com', 'member123')" class="text-xs p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition text-left">
-                        <span class="block font-bold text-slate-900"><i class="fa-solid fa-user text-emerald-600 mr-1"></i>Member</span>
-                        <span class="text-[10px] text-slate-500">Bisnis & Konten</span>
-                    </button>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -762,12 +747,7 @@
             { id: 40, num: '40', name: 'Ramadhan Activity', type: 'text', icon: 'fa-calendar-days', categories: ['cat_islami', 'cat_edukasi'], desc: 'Ide aktivitas Ramadhan seru untuk anak dan keluarga.', prompt: 'Buatkan jadwal atau ide aktivitas Ramadhan harian yang menyenangkan untuk anak agar semangat berpuasa dan beribadah.' }
         ];
 
-        const DEFAULT_USERS = [
-            { id: 'u_admin', name: 'Administrator', email: 'admin@demo.com', password: 'admin123', role: 'admin', status: 'active', categories: ['cat_bisnis', 'cat_desain', 'cat_islami', 'cat_edukasi', 'cat_life'] },
-            { id: 'u_budi', name: 'Budi Santoso', email: 'budi@demo.com', password: 'member123', role: 'member', status: 'active', categories: ['cat_bisnis', 'cat_desain'] },
-            { id: 'u_siti', name: 'Siti Aminah', email: 'siti@demo.com', password: 'member123', role: 'member', status: 'active', categories: ['cat_islami', 'cat_edukasi'] },
-            { id: 'u_andi', name: 'Andi Wijaya', email: 'andi@demo.com', password: 'member123', role: 'member', status: 'active', categories: ['cat_life', 'cat_bisnis'] }
-        ];
+        const DEFAULT_USERS = [];
 
         // --- KONFIGURASI SUPABASE ---
         const SUPABASE_URL = 'https://nlqhfduqlfximsxwccdi.supabase.co';
@@ -938,12 +918,6 @@
             e.preventDefault();
             performLogin(document.getElementById('login-email').value.trim(), document.getElementById('login-password').value);
         });
-
-        function quickLogin(email, pwd) {
-            document.getElementById('login-email').value = email;
-            document.getElementById('login-password').value = pwd;
-            performLogin(email, pwd);
-        }
 
         function performLogin(email, pwd) {
             const user = state.users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === pwd);
