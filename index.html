@@ -792,7 +792,7 @@
                 const [catRes, toolRes, userRes] = await Promise.all([
                     supabaseClient.from('categories').select('*'),
                     supabaseClient.from('tools').select('*').order('id', { ascending: true }),
-                    supabaseClient.from('users').select('*')
+                    Promise.resolve({ data: null, error: null })
                 ]);
 
                 if (!catRes.error && Array.isArray(catRes.data) && catRes.data.length > 0) {
@@ -893,7 +893,7 @@
         async function initApp() {
             await syncFromSupabase();
             if (state.currentUser) {
-                const fresh = state.users.find(u => u.id === state.currentUser.id && u.status === 'active');
+                const fresh = state.currentUser.status === 'active' ? state.currentUser : null;
                 if (!fresh) {
                     state.currentUser = null;
                     localStorage.removeItem('aih_session');
@@ -919,10 +919,13 @@
             performLogin(document.getElementById('login-email').value.trim(), document.getElementById('login-password').value);
         });
 
-        function performLogin(email, pwd) {
-            const user = state.users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === pwd);
-            if (!user) { showToast('Email atau password salah!', 'error'); return; }
-            if (user.status !== 'active') { showToast('Akun Anda sedang dinonaktifkan. Hubungi Admin.', 'warning'); return; }
+        async function performLogin(email, pwd) {
+            if (!supabaseClient) { showToast('Koneksi ke server belum siap. Periksa internet lalu muat ulang halaman.', 'error'); return; }
+            const { data, error } = await supabaseClient.rpc('login_user', { p_email: email, p_password: pwd });
+            if (error) { console.error('login_user:', error); showToast('Gagal terhubung ke server: ' + error.message, 'error'); return; }
+            if (!data) { showToast('Email atau password salah!', 'error'); return; }
+            if (data.error === 'inactive') { showToast('Akun Anda sedang dinonaktifkan. Hubungi Admin.', 'warning'); return; }
+            const user = { id: data.id, name: data.name, email: data.email, role: data.role, status: data.status, categories: data.categories || [] };
             state.currentUser = user;
             localStorage.setItem('aih_session', JSON.stringify(user));
             showToast(`Selamat datang, ${user.name}!`, 'success');
