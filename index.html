@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Tools Hub - Standalone BYOK Platform</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Marked JS untuk render Markdown pada hasil AI -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Sanitasi HTML hasil AI sebelum ditampilkan -->
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+    <!-- Supabase JS Client v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        (function initTailwindConfig() {
+            if (typeof tailwind !== 'undefined') {
+                tailwind.config = {
+                    theme: {
+                        extend: {
+                            fontFamily: {
+                                sans: ['Inter', 'sans-serif'],
+                            },
+                            colors: {
+                                brand: {
+                                    50: '#eef2ff',
+                                    100: '#e0e7ff',
+                                    500: '#6366f1',
+                                    600: '#4f46e5',
+                                    700: '#4338ca',
+                                    900: '#1e1b4b',
+                                }
+                            }
+                        }
+                    }
+                };
+            } else {
+                window.addEventListener('load', function () {
+                    if (typeof tailwind !== 'undefined') {
+                        tailwind.config = {
+                            theme: {
+                                extend: {
+                                    fontFamily: {
+                                        sans: ['Inter', 'sans-serif'],
+                                    },
+                                    colors: {
+                                        brand: {
+                                            50: '#eef2ff',
+                                            100: '#e0e7ff',
+                                            500: '#6366f1',
+                                            600: '#4f46e5',
+                                            700: '#4338ca',
+                                            900: '#1e1b4b',
+                                        }
+                                    }
+                                }
+                            }
+                        };
+                    }
+                });
+            }
+        })();
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .prose h1, .prose h2, .prose h3 { font-weight: 700; margin-top: 1em; margin-bottom: 0.5em; color: #0f172a; }
+        .prose p { margin-bottom: 0.75em; line-height: 1.65; color: #334155; }
+        .prose ul, .prose ol { margin-left: 1.25em; margin-bottom: 0.75em; list-style-type: disc; }
+        .prose strong { color: #0f172a; font-weight: 600; }
+        .prose code { background: #f1f5f9; padding: 0.15rem 0.35rem; border-radius: 0.25rem; font-size: 0.875em; }
+        .prose pre { background: #0f172a; color: #f8fafc; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin-bottom: 1rem; }
+        .prose table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+        .prose th, .prose td { border: 1px solid #e2e8f0; padding: 0.5rem; text-align: left; }
+        .prose th { background-color: #f8fafc; font-weight: 600; }
+
+        @keyframes slideIn {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter { animation: slideIn 0.25s ease-out forwards; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Custom Modal Konfirmasi -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <h3 id="confirm-title" class="text-lg font-bold text-slate-900 mb-2">Konfirmasi</h3>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6"></p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition">Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HALAMAN 1: LOGIN SCREEN -->
+    <div id="login-view" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-4">
+        <div class="bg-white/95 backdrop-blur rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8">
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 bg-brand-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-brand-500/30">
+                    <i class="fa-solid fa-wand-magic-sparkles text-white text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold text-slate-900">AI Tools Hub</h1>
+                <p class="text-sm text-slate-500 mt-1">Platform Standalone BYOK (40+ AI Tools)</p>
+            </div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Email / Username</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-slate-400"></i>
+                        <input type="text" id="login-email" required placeholder="admin@demo.com" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm transition">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Password</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-400"></i>
+                        <input type="password" id="login-password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm transition">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between text-xs pt-1">
+                    <label class="flex items-center gap-2 text-slate-600 cursor-pointer">
+                        <input type="checkbox" class="rounded text-brand-600 focus:ring-brand-500" checked> Ingat saya
+                    </label>
+                    <button type="button" onclick="openForgotModal()" class="text-brand-600 hover:text-brand-700 font-semibold">Lupa password?</button>
+                </div>
+
+                <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-brand-500/25 transition active:scale-[0.99]">
+                    Masuk ke Aplikasi
+                </button>
+            </form>
+
+            <!-- Info Akun Demo untuk Uji Coba -->
+            <div class="mt-6 pt-5 border-t border-slate-100">
+                <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider text-center mb-2">Akun Demo Cepat</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="quickLogin('admin@demo.com', 'admin123')" class="text-xs p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition text-left">
+                        <span class="block font-bold text-slate-900"><i class="fa-solid fa-shield-halved text-brand-600 mr-1"></i>Admin</span>
+                        <span class="text-[10px] text-slate-500">admin@demo.com</span>
+                    </button>
+                    <button onclick="quickLogin('budi@demo.com', 'member123')" class="text-xs p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition text-left">
+                        <span class="block font-bold text-slate-900"><i class="fa-solid fa-user text-emerald-600 mr-1"></i>Member</span>
+                        <span class="text-[10px] text-slate-500">Bisnis & Konten</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Lupa Password -->
+    <div id="forgot-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-900">Bantuan Lupa Password</h3>
+                <button onclick="closeForgotModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <p class="text-sm text-slate-600 mb-4">
+                Permintaan reset password akan dikirim ke <strong>Admin</strong> melalui database Supabase dan diproses langsung dari Dashboard Admin.
+            </p>
+            <input type="email" id="forgot-email" placeholder="Masukkan email terdaftar Anda" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm mb-4">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeForgotModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Tutup</button>
+                <button onclick="submitForgotPassword()" class="px-4 py-2 rounded-xl text-sm font-medium bg-brand-600 text-white hover:bg-brand-700">Kirim Permintaan ke Admin</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HALAMAN 2: MAIN APP LAYOUT -->
+    <div id="app-view" class="hidden flex-1 flex flex-col lg:flex-row min-h-screen">
+
+        <!-- Mobile Top Bar -->
+        <header class="lg:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center">
+                    <i class="fa-solid fa-wand-magic-sparkles text-white text-sm"></i>
+                </div>
+                <span class="font-bold text-slate-900">AI Tools Hub</span>
+            </div>
+            <button onclick="toggleSidebar()" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+                <i class="fa-solid fa-bars text-lg"></i>
+            </button>
+        </header>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-300 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200 ease-in-out">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 bg-brand-500 rounded-xl flex items-center justify-center shadow-lg shadow-brand-500/30">
+                        <i class="fa-solid fa-wand-magic-sparkles text-white"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-white text-sm leading-tight">AI Tools Hub</h2>
+                        <span id="sidebar-role-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 mt-0.5 inline-block">MEMBER</span>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+                <p class="px-3 text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2 mt-2">Menu Utama</p>
+                
+                <button onclick="navigate('workspace')" data-nav="workspace" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+                    <i class="fa-solid fa-grid-2 w-5 text-center"></i>
+                    <span>Katalog AI Tools</span>
+                </button>
+
+                <button onclick="navigate('settings')" data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+                    <i class="fa-solid fa-gear w-5 text-center"></i>
+                    <span>Pengaturan & API Key</span>
+                </button>
+
+                <div id="admin-nav-section" class="hidden pt-4">
+                    <p class="px-3 text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Panel Administrator</p>
+                    <button onclick="navigate('admin-dashboard')" data-nav="admin-dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+                        <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+                        <span>Dashboard Admin</span>
+                    </button>
+                    <button onclick="navigate('admin-categories')" data-nav="admin-categories" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+                        <i class="fa-solid fa-folder-tree w-5 text-center"></i>
+                        <span>CRUD Kategori</span>
+                    </button>
+                    <button onclick="navigate('admin-tools')" data-nav="admin-tools" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+                        <i class="fa-solid fa-robot w-5 text-center"></i>
+                        <span>Kelola Tools & Prompt</span>
+                    </button>
+                    <button onclick="navigate('admin-members')" data-nav="admin-members" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+                        <i class="fa-solid fa-users w-5 text-center"></i>
+                        <span>Kelola Member & Akses</span>
+                    </button>
+                </div>
+            </nav>
+
+            <div class="p-3 border-t border-slate-800">
+                <div class="flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-800/50 mb-2">
+                    <div class="w-8 h-8 rounded-full bg-brand-600 flex items-center justify-center text-white font-bold text-xs" id="user-avatar">U</div>
+                    <div class="min-w-0 flex-1">
+                        <p id="user-name" class="text-xs font-semibold text-white truncate">Nama User</p>
+                        <p id="user-email" class="text-[10px] text-slate-400 truncate">email@demo.com</p>
+                    </div>
+                </div>
+                <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/10 hover:text-red-300 transition">
+                    <i class="fa-solid fa-right-from-bracket"></i> Keluar (Logout)
+                </button>
+            </div>
+        </aside>
+
+        <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl mx-auto w-full">
+
+            <!-- VIEW: MEMBER WORKSPACE -->
+            <section id="view-workspace" class="page-section space-y-6">
+                <div class="bg-gradient-to-r from-brand-600 to-indigo-700 rounded-2xl p-5 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold">Selamat Datang di AI Workspace</h1>
+                        <p class="text-brand-100 text-xs sm:text-sm mt-1">Pilih tool sesuai kategori yang aktif pada akun Anda dan jalankan langsung dengan API Key pribadi (BYOK).</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 bg-white/15 backdrop-blur px-4 py-2.5 rounded-xl text-xs font-medium self-start sm:self-center">
+                        <span class="w-2 h-2 rounded-full" id="api-status-dot"></span>
+                        <span id="api-status-text">API Key Belum Diatur</span>
+                        <button onclick="navigate('settings')" class="ml-2 underline font-semibold hover:text-white">Atur</button>
+                    </div>
+                </div>
+
+                <div id="new-member-api-guide" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                            <i class="fa-solid fa-lightbulb"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-amber-900">Member baru? Ambil API Key Gemini Gratis (1 Menit)</h3>
+                            <p class="text-xs text-amber-800 mt-0.5">Semua tool berjalan langsung menggunakan API Key pribadi Anda agar aman & tanpa batas platform.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 pl-12 sm:pl-0">
+                        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition inline-flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Get API Key
+                        </a>
+                        <button onclick="navigate('settings')" class="px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 text-xs font-semibold transition">
+                            Isi Sekarang
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0"></div>
+                    <div class="relative w-full sm:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                        <input type="text" id="tool-search" oninput="renderToolsGrid()" placeholder="Cari tool..." class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-white focus:border-brand-500 outline-none text-sm">
+                    </div>
+                </div>
+
+                <div id="tools-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+            </section>
+
+            <!-- VIEW: RUNNER / EKSEKUSI TOOL -->
+            <section id="view-runner" class="page-section hidden space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <button onclick="navigate('workspace')" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition self-start">
+                        <i class="fa-solid fa-arrow-left"></i> Kembali ke Katalog
+                    </button>
+
+                    <div class="flex items-center gap-2 bg-white border border-slate-200 px-3 py-1.5 rounded-xl shadow-sm">
+                        <i class="fa-solid fa-microchip text-brand-600 text-xs"></i>
+                        <label class="text-xs font-medium text-slate-500">Model AI:</label>
+                        <select id="runner-model-select" onchange="savePreferredModel(this.value)" class="text-xs font-semibold text-slate-800 bg-transparent outline-none cursor-pointer">
+                            <option value="gemini-2.5-flash">gemini-2.5-flash (Cepat & Hemat)</option>
+                            <option value="gemini-2.0-flash">gemini-2.0-flash (Fallback 1)</option>
+                            <option value="gemini-2.5-pro">gemini-2.5-pro (Cerdas & Kompleks)</option>
+                            <option value="gemini-1.5-flash">gemini-1.5-flash (Fallback Stabil)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+                        <div class="flex items-start gap-3 mb-4 pb-4 border-b border-slate-100">
+                            <div id="runner-icon" class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-lg shrink-0"></div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h2 id="runner-title" class="text-lg font-bold text-slate-900">Nama Tool</h2>
+                                    <span id="runner-type-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">TEKS</span>
+                                </div>
+                                <p id="runner-desc" class="text-xs text-slate-500 mt-0.5">Deskripsi singkat tool.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 flex flex-col gap-3">
+                            <label class="text-xs font-semibold text-slate-700 uppercase tracking-wider">Masukkan Kebutuhan / Instruksi Anda</label>
+                            <textarea id="runner-input" rows="7" placeholder="Ketik detail permintaan Anda di sini..." class="w-full p-3.5 rounded-xl border border-slate-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm resize-none flex-1"></textarea>
+                            
+                            <p id="runner-image-hint" class="hidden text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-100 p-2.5 rounded-xl">
+                                <i class="fa-solid fa-image mr-1"></i> Tool ini mendukung <strong>Output Gambar / Visual</strong>. Jika API Key Anda mendukung model gambar, gambar akan langsung ditampilkan. Jika tidak, sistem akan membuatkan <strong>Konsep Visual SVG + Prompt Gambar</strong> siap pakai.
+                            </p>
+
+                            <button id="runner-submit-btn" onclick="executeTool()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2 mt-2">
+                                <i class="fa-solid fa-paper-plane"></i>
+                                <span>Proses Sekarang</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col min-h-[420px]">
+                        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-sparkles text-brand-500"></i> Output
+                            </h3>
+                            <div id="output-actions" class="hidden flex items-center gap-2">
+                                <button onclick="copyOutput()" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                                    <i class="fa-regular fa-copy mr-1"></i> Salin
+                                </button>
+                                <button id="download-img-btn" onclick="downloadImage()" class="hidden text-xs font-medium px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 transition">
+                                    <i class="fa-solid fa-download mr-1"></i> Unduh Gambar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="runner-output" class="flex-1 overflow-y-auto text-sm text-slate-600 prose max-w-none flex flex-col">
+                            <div class="flex-1 flex items-center justify-center text-slate-400 italic py-16">
+                                hasil akan muncul disini
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: PENGATURAN -->
+            <section id="view-settings" class="page-section hidden space-y-6 max-w-3xl">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900">Pengaturan Akun</h1>
+                    <p class="text-sm text-slate-500">Kelola API Key Gemini pribadi (BYOK) dan keamanan password Anda.</p>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                            <i class="fa-solid fa-key"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Gemini API Key (BYOK)</h2>
+                            <p class="text-xs text-slate-500">Disimpan aman hanya di browser Anda (localStorage). Tidak dikirim ke server mana pun.</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-2">
+                        <div class="bg-brand-50/70 border border-brand-100 rounded-xl p-4 space-y-2.5">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <p class="text-xs font-bold text-brand-900"><i class="fa-solid fa-circle-question mr-1 text-brand-600"></i> Belum punya API Key Gemini?</p>
+                                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition shadow-sm">
+                                    <i class="fa-solid fa-key"></i> Get API Key (Gratis di Google AI Studio) <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                </a>
+                            </div>
+                            <ol class="text-[11px] text-slate-600 list-decimal list-inside space-y-1">
+                                <li>Klik tombol <strong>Get API Key</strong> di atas lalu login dengan akun Google Anda.</li>
+                                <li>Klik tombol <strong>Create API key</strong> di halaman Google AI Studio.</li>
+                                <li>Salin kode yang diawali <code>AIzaSy...</code> lalu tempel di kolom bawah ini.</li>
+                            </ol>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">API Key Google AI Studio</label>
+                            <div class="flex gap-2">
+                                <input type="password" id="setting-api-key" placeholder="AIzaSy..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm font-mono">
+                                <button onclick="togglePasswordVisibility('setting-api-key')" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50"><i class="fa-regular fa-eye"></i></button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Model Default</label>
+                            <select id="setting-model" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm bg-white">
+                                <option value="gemini-2.5-flash">gemini-2.5-flash (Rekomendasi Utama)</option>
+                                <option value="gemini-2.0-flash">gemini-2.0-flash (Fallback 1)</option>
+                                <option value="gemini-2.5-pro">gemini-2.5-pro (Kualitas Tertinggi)</option>
+                                <option value="gemini-1.5-flash">gemini-1.5-flash (Fallback Stabil)</option>
+                            </select>
+                            <p class="text-[11px] text-slate-400 mt-1">Jika salah satu model kehabisan kuota/token harian, Anda dapat menggantinya kapan saja dari sini atau langsung di halaman tool.</p>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="testGeminiConnection()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">Test Koneksi Gemini</button>
+                            <button onclick="saveApiSettings()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">Simpan Pengaturan API</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Ubah Password Akun</h2>
+                            <p class="text-xs text-slate-500">Perbarui password login Anda secara berkala demi keamanan.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Password Lama</label>
+                            <input type="password" id="pwd-old" placeholder="••••••••" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
+                            <input type="password" id="pwd-new" placeholder="Minimal 6 karakter" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi Password Baru</label>
+                            <input type="password" id="pwd-confirm" placeholder="Ulangi password baru" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                        </div>
+                    </div>
+                    <button onclick="changeOwnPassword()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+                        Perbarui Password
+                    </button>
+                </div>
+            </section>
+
+            <!-- VIEW: ADMIN DASHBOARD -->
+            <section id="view-admin-dashboard" class="page-section hidden space-y-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900">Dashboard Admin</h1>
+                    <p class="text-sm text-slate-500">Ringkasan jumlah member aktif di masing-masing kategori dan statistik platform.</p>
+                </div>
+
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="admin-stats-cards"></div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                    <h2 class="text-base font-bold text-slate-900 mb-4">Jumlah Member Aktif per Kategori</h2>
+                    <div id="admin-category-stats" class="space-y-4"></div>
+                </div>
+            </section>
+
+            <!-- VIEW: ADMIN CRUD KATEGORI -->
+            <section id="view-admin-categories" class="page-section hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900">CRUD Kategori</h1>
+                        <p class="text-sm text-slate-500">Tambah, ubah, atau hapus kategori paket akses member.</p>
+                    </div>
+                    <button onclick="openCategoryModal()" class="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-2 self-start">
+                        <i class="fa-solid fa-plus"></i> Tambah Kategori
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                <tr>
+                                    <th class="px-5 py-3.5 font-semibold">Nama Kategori</th>
+                                    <th class="px-5 py-3.5 font-semibold">Deskripsi</th>
+                                    <th class="px-5 py-3.5 font-semibold text-center">Jumlah Tools</th>
+                                    <th class="px-5 py-3.5 font-semibold text-center">Member Aktif</th>
+                                    <th class="px-5 py-3.5 font-semibold text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-categories-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: ADMIN KELOLA TOOLS & PROMPT -->
+            <section id="view-admin-tools" class="page-section hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900">Kelola Tools, Prompt & Kategori</h1>
+                        <p class="text-sm text-slate-500">Update System Prompt kapan saja dan atur setiap aplikasi masuk ke kategori mana saja (bisa multi-kategori).</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="exportToolsJSON()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition inline-flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-file-export"></i> Export JSON
+                        </button>
+                        <button onclick="document.getElementById('import-tools-file').click()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition inline-flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-file-import"></i> Import JSON
+                        </button>
+                        <input type="file" id="import-tools-file" accept=".json,application/json" class="hidden" onchange="importToolsJSON(event)">
+                        <div class="relative w-full sm:w-56">
+                            <i class="fa-solid fa-search absolute left-3.5 top-2.5 text-slate-400 text-sm"></i>
+                            <input type="text" id="admin-tool-search" oninput="renderAdminToolsTable()" placeholder="Cari tool..." class="w-full pl-9 pr-4 py-1.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-brand-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                <tr>
+                                    <th class="px-5 py-3.5 font-semibold">No & Nama Tool</th>
+                                    <th class="px-5 py-3.5 font-semibold">Tipe Output</th>
+                                    <th class="px-5 py-3.5 font-semibold">Kategori (Multi-Pilih)</th>
+                                    <th class="px-5 py-3.5 font-semibold text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-tools-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: ADMIN KELOLA MEMBER -->
+            <section id="view-admin-members" class="page-section hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900">Kelola Member & Akses Kategori</h1>
+                        <p class="text-sm text-slate-500">Tambah member baru, atur kategori yang dibeli, dan reset password member.</p>
+                    </div>
+                    <button onclick="openMemberModal()" class="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-2 self-start">
+                        <i class="fa-solid fa-user-plus"></i> Tambah Member
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                <tr>
+                                    <th class="px-5 py-3.5 font-semibold">Member</th>
+                                    <th class="px-5 py-3.5 font-semibold">Status</th>
+                                    <th class="px-5 py-3.5 font-semibold">Akses Kategori</th>
+                                    <th class="px-5 py-3.5 font-semibold text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-members-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 z-30 flex items-center justify-around px-2 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+            <button onclick="navigate('workspace')" data-nav="workspace" class="mobile-nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[10px] font-semibold text-slate-500 transition">
+                <i class="fa-solid fa-grip text-base"></i>
+                <span>Katalog</span>
+            </button>
+            <button onclick="navigate('settings')" data-nav="settings" class="mobile-nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[10px] font-semibold text-slate-500 transition">
+                <i class="fa-solid fa-key text-base"></i>
+                <span>API & Akun</span>
+            </button>
+            <button id="mobile-admin-btn" onclick="navigate('admin-dashboard')" data-nav="admin-dashboard" class="mobile-nav-btn hidden flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[10px] font-semibold text-slate-500 transition">
+                <i class="fa-solid fa-chart-pie text-base"></i>
+                <span>Admin</span>
+            </button>
+            <button onclick="toggleSidebar()" class="flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[10px] font-semibold text-slate-500 transition">
+                <i class="fa-solid fa-bars text-base"></i>
+                <span>Menu</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- MODALS FOR ADMIN CRUD -->
+    <div id="category-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <h3 id="cat-modal-title" class="text-lg font-bold text-slate-900 mb-4">Tambah Kategori</h3>
+            <input type="hidden" id="cat-id">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kategori</label>
+                    <input type="text" id="cat-name" placeholder="Misal: Bisnis & Marketing" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi</label>
+                    <textarea id="cat-desc" rows="3" placeholder="Penjelasan singkat isi paket kategori ini" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm"></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeCategoryModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Batal</button>
+                <button onclick="saveCategory()" class="px-4 py-2 rounded-xl text-sm font-medium bg-brand-600 text-white hover:bg-brand-700">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tool-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-900">Edit Tool & System Prompt</h3>
+                <button onclick="closeToolModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <input type="hidden" id="edit-tool-id">
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Aplikasi</label>
+                        <input type="text" id="edit-tool-name" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tipe Output</label>
+                        <select id="edit-tool-type" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm bg-white">
+                            <option value="text">Teks / Dokumen / Markdown</option>
+                            <option value="image">Gambar / Visual (SVG + Image Prompt)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Singkat</label>
+                    <input type="text" id="edit-tool-desc" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-2">Masukkan ke Kategori Mana Saja (Multi-Pilih)</label>
+                    <div id="edit-tool-categories" class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">System Prompt (Rahasia - Hanya terlihat oleh Admin)</label>
+                    <textarea id="edit-tool-prompt" rows="6" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm font-mono"></textarea>
+                    <p class="text-[11px] text-slate-400 mt-1">Setiap kali Anda klik Simpan, prompt baru akan langsung aktif digunakan oleh semua member tanpa perlu deploy ulang.</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeToolModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Batal</button>
+                <button onclick="saveToolChanges()" class="px-4 py-2 rounded-xl text-sm font-medium bg-brand-600 text-white hover:bg-brand-700">Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="member-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <h3 id="member-modal-title" class="text-lg font-bold text-slate-900 mb-4">Tambah Member</h3>
+            <input type="hidden" id="mem-id">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                    <input type="text" id="mem-name" placeholder="Nama member" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                    <input type="email" id="mem-email" placeholder="member@email.com" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Password <span id="mem-pwd-hint" class="text-slate-400 font-normal">(kosongkan jika tidak ingin ubah)</span></label>
+                    <input type="text" id="mem-pwd" placeholder="Password member" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                    <select id="mem-status" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm bg-white">
+                        <option value="active">Aktif</option>
+                        <option value="inactive">Nonaktif</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-2">Kategori yang Dibeli</label>
+                    <div id="mem-categories-box" class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200 max-h-40 overflow-y-auto"></div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="closeMemberModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Batal</button>
+                <button onclick="saveMember()" class="px-4 py-2 rounded-xl text-sm font-medium bg-brand-600 text-white hover:bg-brand-700">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC & SUPABASE INTEGRATION -->
+    <script>
+        const DEFAULT_CATEGORIES = [
+            { id: 'cat_bisnis', name: 'Bisnis & Konten', desc: 'Tools marketing, copywriting, FYP, dan penjualan.' },
+            { id: 'cat_desain', name: 'Desain & Visual', desc: 'Studio produk, mockup, logo, poster & infografis.' },
+            { id: 'cat_islami', name: 'Islami & Keluarga', desc: 'Kajian, Sirah, Nabi, Ramadhan & hubungan pasutri.' },
+            { id: 'cat_edukasi', name: 'Edukasi & Anak', desc: 'Matematika SD, cerita anak, quiz, anatomi & safety.' },
+            { id: 'cat_life', name: 'Lifestyle & Produktivitas', desc: 'Diet, resep dapur, keuangan, karir & notulensi.' }
+        ];
+
+        const DEFAULT_TOOLS = [
+            { id: 1, num: '01', name: 'ProProduct Studio', type: 'image', icon: 'fa-camera-retro', categories: ['cat_desain', 'cat_bisnis'], desc: 'Buat konsep foto produk profesional & visual komersial.', prompt: 'Anda adalah Art Director foto produk profesional. Buatkan konsep foto studio komersial, pencahayaan, komposisi, dan prompt gambar detail.' },
+            { id: 2, num: '02', name: 'Room Vibe', type: 'image', icon: 'fa-couch', categories: ['cat_desain', 'cat_life'], desc: 'Inspirasi desain interior dan suasana ruangan estetis.', prompt: 'Anda adalah Desainer Interior ahli. Berikan konsep tata ruang, palet warna, material, dan pencahayaan sesuai mood yang diminta.' },
+            { id: 3, num: '03', name: 'Poster Kajian', type: 'image', icon: 'fa-image', categories: ['cat_islami', 'cat_desain'], desc: 'Rancang tata letak & visual poster kajian Islami menarik.', prompt: 'Anda adalah desainer grafis khusus acara Islami. Buatkan copywriting poster kajian, hierarki tipografi, palet warna tenang, dan konsep visual.' },
+            { id: 4, num: '04', name: 'Muqatta', type: 'text', icon: 'fa-book-open', categories: ['cat_islami'], desc: 'Refleksi dan pemahaman huruf-huruf Muqattaah Al-Quran.', prompt: 'Anda adalah pengkaji tadabbur Al-Quran yang santun. Jelaskan hikmah dan pandangan ulama mengenai topik yang ditanyakan dengan bahasa yang mudah dipahami.' },
+            { id: 5, num: '05', name: 'Pillow talk pasutri', type: 'text', icon: 'fa-heart', categories: ['cat_islami', 'cat_life'], desc: 'Ide obrolan hangat dan mendalam untuk pasangan suami istri.', prompt: 'Anda adalah konselor keluarga yang hangat dan bijak. Buatkan daftar pertanyaan pillow talk yang membangun keintiman emosional dan komunikasi sehat.' },
+            { id: 6, num: '06', name: 'Nano Niche', type: 'text', icon: 'fa-bullseye', categories: ['cat_bisnis'], desc: 'Temukan niche mikro yang spesifik dan potensial cuan.', prompt: 'Anda adalah ahli strategi bisnis digital. Bantu user menemukan 5 ide nano-niche spesifik lengkap dengan target market dan potensi produknya.' },
+            { id: 7, num: '07', name: 'Dakwah infografis', type: 'image', icon: 'fa-chart-simple', categories: ['cat_islami', 'cat_desain'], desc: 'Ubah materi dakwah menjadi struktur infografis ringkas.', prompt: 'Anda adalah content creator dakwah visual. Ubah materi menjadi poin-poin infografis padat, menarik, dan mudah dibaca di media sosial.' },
+            { id: 8, num: '08', name: 'AI Carousel Conceptor', type: 'text', icon: 'fa-layer-group', categories: ['cat_bisnis'], desc: 'Susun naskah slide-by-slide carousel Instagram/LinkedIn.', prompt: 'Anda adalah spesialis konten Carousel. Buatkan struktur 7-10 slide lengkap dengan Hook kuat di slide 1 dan CTA jelas di slide terakhir.' },
+            { id: 9, num: '09', name: 'Auto-Follow-Up Message Builder', type: 'text', icon: 'fa-comments', categories: ['cat_bisnis'], desc: 'Buat pesan follow-up WhatsApp yang sopan dan closing.', prompt: 'Anda adalah Sales Copywriter ahli. Buatkan 3 variasi pesan follow-up (H+1, H+3, H+7) yang ramah, tidak memaksa, dan memicu balasan.' },
+            { id: 10, num: '10', name: 'Generator Hook Video', type: 'text', icon: 'fa-video', categories: ['cat_bisnis'], desc: '10 ide kalimat pembuka 3 detik pertama agar penonton betah.', prompt: 'Anda adalah pakar retensi video pendek. Buatkan 10 variasi Hook (Visual + Audio + Teks layar) yang memicu rasa penasaran tinggi.' },
+            { id: 11, num: '11', name: 'Offline Date Idea Generator', type: 'text', icon: 'fa-mug-hot', categories: ['cat_life'], desc: 'Ide kencan seru tanpa gadget untuk mempererat hubungan.', prompt: 'Berikan 5 ide aktivitas offline date kreatif sesuai budget dan lokasi yang disebutkan user.' },
+            { id: 12, num: '12', name: 'Logo Concept Generator', type: 'image', icon: 'fa-pen-nib', categories: ['cat_desain', 'cat_bisnis'], desc: 'Rancang filosofi, warna, dan sketsa konsep logo brand.', prompt: 'Anda adalah Brand Identity Designer. Buatkan filosofi logo, rekomendasi warna hex, tipografi, dan konsep visual geometris.' },
+            { id: 13, num: '13', name: 'Indonesian Diet Modifier', type: 'text', icon: 'fa-bowl-food', categories: ['cat_life'], desc: 'Modifikasi menu makanan Indonesia jadi lebih sehat & rendah kalori.', prompt: 'Anda adalah ahli gizi. Modifikasi menu khas Indonesia yang disebut user menjadi versi ramah diet tanpa menghilangkan kelezatan.' },
+            { id: 14, num: '14', name: 'Meeting Minutes Summarizer', type: 'text', icon: 'fa-clipboard-list', categories: ['cat_life', 'cat_bisnis'], desc: 'Rangkum catatan rapat berantakan jadi notulensi & action items.', prompt: 'Rangkum teks rapat berikut menjadi: 1. Ringkasan Eksekutif, 2. Keputusan Penting, 3. Tabel Action Items (Tugas, PIC, Deadline).' },
+            { id: 15, num: '15', name: 'Chef AI Bahan Seadanya', type: 'text', icon: 'fa-utensils', categories: ['cat_life'], desc: 'Sulap bahan tersisa di kulkas jadi masakan lezat.', prompt: 'Anda adalah chef kreatif rumahan. Dari bahan seadanya yang disebutkan user, buatkan 2 ide resep praktis lengkap dengan langkah memasak.' },
+            { id: 16, num: '16', name: 'Cerita Pengantar Tidur Anak', type: 'text', icon: 'fa-moon', categories: ['cat_edukasi', 'cat_islami'], desc: 'Dongeng menenangkan penuh pesan moral sebelum tidur.', prompt: 'Anda adalah pendongeng anak. Buatkan cerita pengantar tidur yang lembut, imajinatif, menenangkan, dan ditutup dengan pesan moral.' },
+            { id: 17, num: '17', name: 'Quiz Maker Edukasi', type: 'text', icon: 'fa-circle-question', categories: ['cat_edukasi'], desc: 'Buat soal pilihan ganda lengkap dengan kunci dan pembahasan.', prompt: 'Buatkan 5-10 soal kuis edukatif sesuai topik dan jenjang usia, lengkap dengan pilihan A-D, kunci jawaban, dan pembahasan singkat.' },
+            { id: 18, num: '18', name: 'Generator Ice-Breaking', type: 'text', icon: 'fa-face-laugh-beam', categories: ['cat_edukasi', 'cat_life'], desc: 'Ide permainan pencair suasana untuk kelas atau rapat.', prompt: 'Berikan 3 ide ice-breaking seru lengkap dengan aturan main, durasi, dan tujuan aktivitasnya.' },
+            { id: 19, num: '19', name: 'TemuBarang', type: 'text', icon: 'fa-box-open', categories: ['cat_life'], desc: 'Rekomendasi barang & alat paling pas sesuai kebutuhan.', prompt: 'Bantu user menemukan rekomendasi jenis barang terbaik beserta kriteria wajib yang harus dicek sebelum membeli.' },
+            { id: 20, num: '20', name: 'Pembuat Surat Lamaran Kerja', type: 'text', icon: 'fa-file-signature', categories: ['cat_life'], desc: 'Susun surat lamaran & body email profesional yang menarik HRD.', prompt: 'Anda adalah HR Manager senior. Buatkan surat lamaran kerja dan body email yang profesional, persuasif, dan menonjolkan value kandidat.' },
+            { id: 21, num: '21', name: 'Skrip FYP', type: 'text', icon: 'fa-clapperboard', categories: ['cat_bisnis'], desc: 'Naskah lengkap TikTok/Reels siap rekam agar tembus FYP.', prompt: 'Buatkan skrip video vertikal 30-60 detik dengan format tabel: Detik | Visual/Aksi | Voice Over/Dialog | Teks di Layar.' },
+            { id: 22, num: '22', name: 'ProfileOptimizer', type: 'text', icon: 'fa-user-check', categories: ['cat_bisnis'], desc: 'Optimasi bio Instagram, TikTok, dan LinkedIn agar konversi tinggi.', prompt: 'Evaluasi dan buatkan 3 opsi Bio profil media sosial yang jelas (Siapa Anda, Apa yang Dibantu, dan Call to Action).' },
+            { id: 23, num: '23', name: 'Series Concept Builder', type: 'text', icon: 'fa-list-ol', categories: ['cat_bisnis'], desc: 'Rancang seri konten berjilid agar audiens selalu menunggu.', prompt: 'Buatkan konsep konten berseri (5-7 episode) yang saling terhubung agar audiens tertarik untuk follow akun.' },
+            { id: 24, num: '24', name: 'Mock Up AI', type: 'image', icon: 'fa-shirt', categories: ['cat_desain', 'cat_bisnis'], desc: 'Konsep mockup kemasan, kaos, buku, atau produk digital.', prompt: 'Buatkan arahan visual mockup produk yang realistis, sudut pengambilan gambar, latar belakang, dan prompt AI generator.' },
+            { id: 25, num: '25', name: 'Belajar Matematika untuk anak SD', type: 'text', icon: 'fa-calculator', categories: ['cat_edukasi'], desc: 'Jelaskan soal matematika SD dengan cara yang sangat mudah.', prompt: 'Anda adalah guru SD yang sabar dan ceria. Jelaskan konsep/soal matematika dengan analogi benda sehari-hari yang mudah dipahami anak.' },
+            { id: 26, num: '26', name: 'Threads X Maker Pro', type: 'text', icon: 'fa-brands fa-threads', categories: ['cat_bisnis'], desc: 'Ubah ide menjadi utas (thread) viral di Threads & X.', prompt: 'Buatkan utas (thread) 5-7 post pendek yang engaging, tajam, dan mendorong diskusi/reply di Threads atau X.' },
+            { id: 27, num: '27', name: 'CatatUang', type: 'text', icon: 'fa-wallet', categories: ['cat_life'], desc: 'Rapikan catatan pengeluaran & pemasukan harian jadi tabel.', prompt: 'Ubah catatan transaksi mentah dari user menjadi tabel rapi (Tanggal, Kategori, Pemasukan, Pengeluaran) lalu hitung total dan beri saran hemat.' },
+            { id: 28, num: '28', name: 'Ayo Main', type: 'text', icon: 'fa-puzzle-piece', categories: ['cat_edukasi'], desc: 'Ide aktivitas bermain edukatif tanpa layar (screen-free) untuk anak.', prompt: 'Berikan 3 ide permainan stimulasi anak di rumah menggunakan barang-barang sederhana yang ada di rumah.' },
+            { id: 29, num: '29', name: 'NutriAdapt AI', type: 'text', icon: 'fa-apple-whole', categories: ['cat_life'], desc: 'Adaptasi rencana makan sesuai alergi & kondisi tubuh.', prompt: 'Buatkan panduan adaptasi nutrisi dan alternatif bahan makanan yang aman sesuai kondisi/pantangan yang disebut user.' },
+            { id: 30, num: '30', name: 'T-Voice', type: 'text', icon: 'fa-microphone-lines', categories: ['cat_bisnis'], desc: 'Atur gaya bahasa (Tone of Voice) brand agar konsisten.', prompt: 'Tulis ulang teks user ke dalam 3 gaya bahasa berbeda: 1. Profesional Elegan, 2. Ramah & Akrab, 3. Tegas & Persuasif.' },
+            { id: 31, num: '31', name: 'Tools SaCu Pro', type: 'text', icon: 'fa-rocket', categories: ['cat_bisnis'], desc: 'Strategi cuan praktis & ide produk digital siap jual.', prompt: 'Bantu user merancang strategi produk digital/jasa beserta skema penawaran yang menarik.' },
+            { id: 32, num: '32', name: 'NexSearch AI', type: 'text', icon: 'fa-magnifying-glass-chart', categories: ['cat_bisnis', 'cat_life'], desc: 'Riset terstruktur dan analisis mendalam untuk berbagai topik.', prompt: 'Lakukan analisis terstruktur atas topik yang diminta: Latar Belakang, Poin Utama, Peluang, Tantangan, dan Rekomendasi.' },
+            { id: 33, num: '33', name: 'MyTeman', type: 'text', icon: 'fa-hands-holding-child', categories: ['cat_life'], desc: 'Teman cerita yang empatik untuk membantu menjernihkan pikiran.', prompt: 'Anda adalah pendengar yang sangat empatik, tidak menghakimi, dan suportif. Validasi perasaan user dan bantu urai masalahnya dengan tenang.' },
+            { id: 34, num: '34', name: 'Anatomiku', type: 'image', icon: 'fa-lungs', categories: ['cat_edukasi'], desc: 'Edukasi anatomi tubuh manusia yang mudah dipahami.', prompt: 'Jelaskan fungsi organ tubuh manusia secara sederhana, fakta unik, dan cara menjaganya dengan bahasa edukatif.' },
+            { id: 35, num: '35', name: 'Anatonimal', type: 'image', icon: 'fa-paw', categories: ['cat_edukasi'], desc: 'Kenali keunikan tubuh dan fakta menarik dunia hewan.', prompt: 'Jelaskan keunikan anatomi dan kemampuan adaptasi hewan yang ditanyakan dengan gaya ensiklopedia anak yang seru.' },
+            { id: 36, num: '36', name: 'Body Safety Kids', type: 'text', icon: 'fa-shield-heart', categories: ['cat_edukasi', 'cat_islami'], desc: 'Panduan edukasi menjaga tubuh (body safety) ramah anak.', prompt: 'Berikan skenario edukasi body safety (sentuhan boleh dan tidak boleh) menggunakan bahasa yang lembut dan aman untuk anak.' },
+            { id: 37, num: '37', name: 'SirahApp', type: 'text', icon: 'fa-mosque', categories: ['cat_islami', 'cat_edukasi'], desc: 'Pelajaran hidup dan kisah keteladanan dari Sirah Nabawiyah.', prompt: 'Ceritakan kisah dari Sirah Nabawiyah dengan alur yang menyentuh hati dan tarik 3 ibrah (pelajaran) yang relevan untuk kehidupan masa kini.' },
+            { id: 38, num: '38', name: 'Cerita Rumahan', type: 'text', icon: 'fa-house-chimney', categories: ['cat_islami', 'cat_life'], desc: 'Inspirasi keseharian rumah tangga yang hangat dan penuh hikmah.', prompt: 'Buatkan narasi reflektif atau tips membangun keharmonisan dan keberkahan dalam aktivitas harian di rumah.' },
+            { id: 39, num: '39', name: '25 Nabi & Rasul', type: 'text', icon: 'fa-star-and-crescent', categories: ['cat_islami', 'cat_edukasi'], desc: 'Kisah ringkas dan mukjizat 25 Nabi & Rasul untuk keluarga.', prompt: 'Ceritakan kisah Nabi/Rasul yang diminta lengkap dengan kaumnya, ujian yang dihadapi, mukjizat, dan teladan utamanya.' },
+            { id: 40, num: '40', name: 'Ramadhan Activity', type: 'text', icon: 'fa-calendar-days', categories: ['cat_islami', 'cat_edukasi'], desc: 'Ide aktivitas Ramadhan seru untuk anak dan keluarga.', prompt: 'Buatkan jadwal atau ide aktivitas Ramadhan harian yang menyenangkan untuk anak agar semangat berpuasa dan beribadah.' }
+        ];
+
+        const DEFAULT_USERS = [
+            { id: 'u_admin', name: 'Administrator', email: 'admin@demo.com', password: 'admin123', role: 'admin', status: 'active', categories: ['cat_bisnis', 'cat_desain', 'cat_islami', 'cat_edukasi', 'cat_life'] },
+            { id: 'u_budi', name: 'Budi Santoso', email: 'budi@demo.com', password: 'member123', role: 'member', status: 'active', categories: ['cat_bisnis', 'cat_desain'] },
+            { id: 'u_siti', name: 'Siti Aminah', email: 'siti@demo.com', password: 'member123', role: 'member', status: 'active', categories: ['cat_islami', 'cat_edukasi'] },
+            { id: 'u_andi', name: 'Andi Wijaya', email: 'andi@demo.com', password: 'member123', role: 'member', status: 'active', categories: ['cat_life', 'cat_bisnis'] }
+        ];
+
+        // --- KONFIGURASI SUPABASE ---
+        const SUPABASE_URL = 'https://nlqhfduqlfximsxwccdi.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_X8TJgEQvVKpYwXm2aFSPgg_atBV033o';
+        const supabaseClient = (typeof window.supabase !== 'undefined')
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null;
+
+        function readStoredJSON(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (err) {
+                console.warn(`Data localStorage ${key} rusak; memakai data default.`, err);
+                localStorage.removeItem(key);
+                return fallback;
+            }
+        }
+
+        let state = {
+            categories: readStoredJSON('aih_categories', DEFAULT_CATEGORIES),
+            tools: readStoredJSON('aih_tools', DEFAULT_TOOLS),
+            users: readStoredJSON('aih_users', DEFAULT_USERS),
+            currentUser: readStoredJSON('aih_session', null),
+            apiKey: localStorage.getItem('aih_api_key') || '',
+            model: localStorage.getItem('aih_model') || 'gemini-2.5-flash',
+            activeCategoryFilter: 'ALL',
+            activeToolId: null,
+            lastOutputText: '',
+            lastImageUrl: ''
+        };
+
+        function persistState() {
+            localStorage.setItem('aih_categories', JSON.stringify(state.categories));
+            localStorage.setItem('aih_tools', JSON.stringify(state.tools));
+            localStorage.setItem('aih_users', JSON.stringify(state.users));
+        }
+
+        async function syncFromSupabase() {
+            if (!supabaseClient) return;
+            try {
+                const [catRes, toolRes, userRes] = await Promise.all([
+                    supabaseClient.from('categories').select('*'),
+                    supabaseClient.from('tools').select('*').order('id', { ascending: true }),
+                    supabaseClient.from('users').select('*')
+                ]);
+
+                if (!catRes.error && Array.isArray(catRes.data) && catRes.data.length > 0) {
+                    state.categories = catRes.data.map(c => ({ id: c.id, name: c.name, desc: c.description || '' }));
+                }
+                if (!toolRes.error && Array.isArray(toolRes.data) && toolRes.data.length > 0) {
+                    state.tools = toolRes.data.map(t => ({
+                        id: t.id, num: t.num, name: t.name, type: t.type || 'text',
+                        icon: t.icon || 'fa-wand-magic-sparkles', desc: t.description || '',
+                        prompt: t.system_prompt || '', categories: Array.isArray(t.categories) ? t.categories : []
+                    }));
+                }
+                if (!userRes.error && Array.isArray(userRes.data) && userRes.data.length > 0) {
+                    state.users = userRes.data.map(u => ({
+                        id: u.id, name: u.name, email: u.email, password: u.password_hash || '',
+                        role: u.role || 'member', status: u.status || 'active',
+                        categories: Array.isArray(u.categories) ? u.categories : []
+                    }));
+                }
+                persistState();
+            } catch (err) {
+                console.warn('Gagal sinkronisasi dari Supabase, menggunakan cache lokal.', err);
+            }
+        }
+
+        async function sbUpsertCategory(cat) {
+            if (!supabaseClient) return;
+            try { await supabaseClient.from('categories').upsert({ id: cat.id, name: cat.name, description: cat.desc || '' }); }
+            catch (e) { console.warn('sbUpsertCategory:', e); }
+        }
+        async function sbDeleteCategory(id) {
+            if (!supabaseClient) return;
+            try { await supabaseClient.from('categories').delete().eq('id', id); }
+            catch (e) { console.warn('sbDeleteCategory:', e); }
+        }
+        async function sbUpsertTool(tool) {
+            if (!supabaseClient) return;
+            try {
+                await supabaseClient.from('tools').upsert({
+                    id: tool.id, num: tool.num, name: tool.name, type: tool.type,
+                    icon: tool.icon || 'fa-wand-magic-sparkles', description: tool.desc || '',
+                    system_prompt: tool.prompt, categories: tool.categories || []
+                });
+            } catch (e) { console.warn('sbUpsertTool:', e); }
+        }
+        async function sbUpsertUser(user) {
+            if (!supabaseClient) return;
+            try {
+                await supabaseClient.from('users').upsert({
+                    id: user.id, name: user.name, email: user.email,
+                    password_hash: user.password, role: user.role || 'member',
+                    status: user.status || 'active', categories: user.categories || []
+                });
+            } catch (e) { console.warn('sbUpsertUser:', e); }
+        }
+        async function sbDeleteUser(id) {
+            if (!supabaseClient) return;
+            try { await supabaseClient.from('users').delete().eq('id', id); }
+            catch (e) { console.warn('sbDeleteUser:', e); }
+        }
+
+        if (!Array.isArray(state.categories)) state.categories = DEFAULT_CATEGORIES;
+        if (!Array.isArray(state.tools)) state.tools = DEFAULT_TOOLS;
+        if (!Array.isArray(state.users)) state.users = DEFAULT_USERS;
+
+        function escapeHTML(value) {
+            return String(value ?? '').replace(/[&<>"']/g, char => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[char]);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white', error: 'bg-red-600 text-white',
+                warning: 'bg-amber-500 text-white', info: 'bg-slate-900 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `toast-enter pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 ${colors[type]}`;
+            el.innerHTML = `<span>${escapeHTML(message)}</span>`;
+            container.appendChild(el);
+            setTimeout(() => { el.remove(); }, 3500);
+        }
+
+        function showConfirm(title, message, onOk) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            const okBtn = document.getElementById('confirm-ok');
+            const cancelBtn = document.getElementById('confirm-cancel');
+            const cleanup = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+            okBtn.onclick = () => { cleanup(); onOk(); };
+            cancelBtn.onclick = cleanup;
+        }
+
+        async function initApp() {
+            await syncFromSupabase();
+            if (state.currentUser) {
+                const fresh = state.users.find(u => u.id === state.currentUser.id && u.status === 'active');
+                if (!fresh) {
+                    state.currentUser = null;
+                    localStorage.removeItem('aih_session');
+                    document.getElementById('login-view').classList.remove('hidden');
+                    document.getElementById('app-view').classList.add('hidden');
+                    showToast('Sesi tidak valid atau akun sudah dinonaktifkan. Silakan login kembali.', 'warning');
+                    return;
+                }
+                state.currentUser = fresh;
+                localStorage.setItem('aih_session', JSON.stringify(fresh));
+                document.getElementById('login-view').classList.add('hidden');
+                document.getElementById('app-view').classList.remove('hidden');
+                setupUserInterface();
+                navigate(state.currentUser.role === 'admin' ? 'admin-dashboard' : 'workspace');
+            } else {
+                document.getElementById('login-view').classList.remove('hidden');
+                document.getElementById('app-view').classList.add('hidden');
+            }
+        }
+
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            performLogin(document.getElementById('login-email').value.trim(), document.getElementById('login-password').value);
+        });
+
+        function quickLogin(email, pwd) {
+            document.getElementById('login-email').value = email;
+            document.getElementById('login-password').value = pwd;
+            performLogin(email, pwd);
+        }
+
+        function performLogin(email, pwd) {
+            const user = state.users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === pwd);
+            if (!user) { showToast('Email atau password salah!', 'error'); return; }
+            if (user.status !== 'active') { showToast('Akun Anda sedang dinonaktifkan. Hubungi Admin.', 'warning'); return; }
+            state.currentUser = user;
+            localStorage.setItem('aih_session', JSON.stringify(user));
+            showToast(`Selamat datang, ${user.name}!`, 'success');
+            initApp();
+        }
+
+        function logout() {
+            state.currentUser = null;
+            localStorage.removeItem('aih_session');
+            initApp();
+        }
+
+        function openForgotModal() {
+            document.getElementById('forgot-modal').classList.remove('hidden');
+            document.getElementById('forgot-modal').classList.add('flex');
+        }
+        function closeForgotModal() {
+            document.getElementById('forgot-modal').classList.add('hidden');
+            document.getElementById('forgot-modal').classList.remove('flex');
+        }
+        async function submitForgotPassword() {
+            const email = document.getElementById('forgot-email').value.trim();
+            if (!email) { showToast('Masukkan email Anda terlebih dahulu.', 'warning'); return; }
+            if (supabaseClient) {
+                try { await supabaseClient.from('password_reset_requests').insert({ email, status: 'pending' }); }
+                catch (e) { console.warn('Gagal kirim reset request:', e); }
+            }
+            closeForgotModal();
+            showToast('Permintaan reset password telah dikirim ke Admin.', 'success');
+        }
+
+        function setupUserInterface() {
+            const u = state.currentUser;
+            document.getElementById('user-name').textContent = u.name;
+            document.getElementById('user-email').textContent = u.email;
+            document.getElementById('user-avatar').textContent = u.name.charAt(0).toUpperCase();
+            document.getElementById('sidebar-role-badge').textContent = u.role.toUpperCase();
+            
+            const adminNav = document.getElementById('admin-nav-section');
+            const mobileAdminBtn = document.getElementById('mobile-admin-btn');
+            if (u.role === 'admin') {
+                adminNav.classList.remove('hidden');
+                if (mobileAdminBtn) mobileAdminBtn.classList.remove('hidden');
+            } else {
+                adminNav.classList.add('hidden');
+                if (mobileAdminBtn) mobileAdminBtn.classList.add('hidden');
+            }
+            document.getElementById('setting-api-key').value = state.apiKey;
+            document.getElementById('setting-model').value = state.model;
+            document.getElementById('runner-model-select').value = state.model;
+            updateApiStatusBadge();
+        }
+
+        function updateApiStatusBadge() {
+            const dot = document.getElementById('api-status-dot');
+            const text = document.getElementById('api-status-text');
+            const guideBanner = document.getElementById('new-member-api-guide');
+            if (state.apiKey) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                text.textContent = `Model Aktif: ${state.model}`;
+                if (guideBanner) guideBanner.classList.add('hidden');
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                text.textContent = 'API Key Belum Diatur';
+                if (guideBanner) guideBanner.classList.remove('hidden');
+            }
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebar-overlay').classList.toggle('hidden');
+        }
+
+        function isAdmin() { return !!state.currentUser && state.currentUser.role === 'admin'; }
+        function requireAdmin() {
+            if (!isAdmin()) { showToast('Akses khusus administrator.', 'error'); navigate('workspace'); return false; }
+            return true;
+        }
+
+        function navigate(viewName) {
+            if (viewName.startsWith('admin-') && !requireAdmin()) return;
+            if (!state.currentUser) { initApp(); return; }
+            document.querySelectorAll('.page-section').forEach(sec => sec.classList.add('hidden'));
+            const target = document.getElementById(`view-${viewName}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.nav === viewName) { btn.classList.add('bg-brand-600', 'text-white'); btn.classList.remove('text-slate-300'); }
+                else { btn.classList.remove('bg-brand-600', 'text-white'); btn.classList.add('text-slate-300'); }
+            });
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                if (btn.dataset.nav === viewName) { btn.classList.add('text-brand-600', 'bg-brand-50'); btn.classList.remove('text-slate-500'); }
+                else { btn.classList.remove('text-brand-600', 'bg-brand-50'); btn.classList.add('text-slate-500'); }
+            });
+
+            if (window.innerWidth < 1024) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-overlay').classList.add('hidden');
+            }
+
+            if (viewName === 'workspace') { renderCategoryTabs(); renderToolsGrid(); }
+            if (viewName === 'admin-dashboard') renderAdminDashboard();
+            if (viewName === 'admin-categories') renderAdminCategoriesTable();
+            if (viewName === 'admin-tools') renderAdminToolsTable();
+            if (viewName === 'admin-members') renderAdminMembersTable();
+        }
+
+        function getAccessibleCategories() {
+            if (state.currentUser.role === 'admin') return state.categories;
+            return state.categories.filter(c => state.currentUser.categories.includes(c.id));
+        }
+
+        function renderCategoryTabs() {
+            const tabsEl = document.getElementById('category-tabs');
+            const allowedCats = getAccessibleCategories();
+            let html = `<button onclick="filterCategory('ALL')" class="px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${state.activeCategoryFilter === 'ALL' ? 'bg-slate-900 text-white shadow' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">Semua Akses</button>`;
+            allowedCats.forEach(c => {
+                const active = state.activeCategoryFilter === c.id;
+                html += `<button onclick="filterCategory('${c.id}')" class="px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-brand-600 text-white shadow' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">${escapeHTML(c.name)}</button>`;
+            });
+            tabsEl.innerHTML = html;
+        }
+
+        function filterCategory(catId) {
+            state.activeCategoryFilter = catId;
+            renderCategoryTabs();
+            renderToolsGrid();
+        }
+
+        function renderToolsGrid() {
+            const grid = document.getElementById('tools-grid');
+            const search = (document.getElementById('tool-search').value || '').toLowerCase();
+            const allowedCatIds = getAccessibleCategories().map(c => c.id);
+
+            const filtered = state.tools.filter(tool => {
+                const hasAccess = state.currentUser.role === 'admin' || tool.categories.some(cid => allowedCatIds.includes(cid));
+                if (!hasAccess) return false;
+                if (state.activeCategoryFilter !== 'ALL' && !tool.categories.includes(state.activeCategoryFilter)) return false;
+                if (search && !tool.name.toLowerCase().includes(search) && !tool.desc.toLowerCase().includes(search)) return false;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400">
+                    <i class="fa-solid fa-folder-open text-3xl mb-2"></i>
+                    <p class="text-sm font-medium">Tidak ada tool ditemukan pada kategori ini.</p>
+                </div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(t => {
+                const badge = t.type === 'image' 
+                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">VISUAL</span>`
+                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600">TEKS</span>`;
+                return `
+                    <div onclick="openToolRunner(${t.id})" class="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-brand-500 hover:shadow-lg transition cursor-pointer flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between mb-3">
+                                <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 group-hover:bg-brand-600 group-hover:text-white transition flex items-center justify-center">
+                                    <i class="fa-solid ${t.icon || 'fa-wand-magic-sparkles'}"></i>
+                                </div>
+                                ${badge}
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-sm group-hover:text-brand-600 transition">${escapeHTML(t.num)}. ${escapeHTML(t.name)}</h3>
+                            <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHTML(t.desc)}</p>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-brand-600">
+                            <span>Buka Tool</span>
+                            <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function openToolRunner(toolId) {
+            const tool = state.tools.find(t => t.id === toolId);
+            if (!tool) return;
+            state.activeToolId = toolId;
+            document.getElementById('runner-title').textContent = tool.name;
+            document.getElementById('runner-desc').textContent = tool.desc;
+            document.getElementById('runner-icon').innerHTML = `<i class="fa-solid ${tool.icon || 'fa-wand-magic-sparkles'}"></i>`;
+            document.getElementById('runner-type-badge').textContent = tool.type === 'image' ? 'VISUAL / GAMBAR' : 'TEKS';
+            document.getElementById('runner-image-hint').classList.toggle('hidden', tool.type !== 'image');
+            document.getElementById('runner-input').value = '';
+            document.getElementById('runner-model-select').value = state.model;
+            document.getElementById('runner-output').innerHTML = `<div class="flex-1 flex items-center justify-center text-slate-400 italic py-16">hasil akan muncul disini</div>`;
+            document.getElementById('output-actions').classList.add('hidden');
+            document.getElementById('download-img-btn').classList.add('hidden');
+            state.lastOutputText = '';
+            state.lastImageUrl = '';
+            navigate('runner');
+        }
+
+        function savePreferredModel(modelName) {
+            state.model = modelName;
+            localStorage.setItem('aih_model', modelName);
+            document.getElementById('setting-model').value = modelName;
+            updateApiStatusBadge();
+            showToast(`Model aktif diganti ke ${modelName}`, 'info');
+        }
+
+        async function executeTool() {
+            const userInput = document.getElementById('runner-input').value.trim();
+            if (!userInput) { showToast('Harap masukkan instruksi terlebih dahulu.', 'warning'); return; }
+            if (!state.apiKey) { showToast('API Key belum diatur! Silakan isi di menu Pengaturan.', 'warning'); navigate('settings'); return; }
+
+            const tool = state.tools.find(t => t.id === state.activeToolId);
+            const btn = document.getElementById('runner-submit-btn');
+            const out = document.getElementById('runner-output');
+            const activeModel = document.getElementById('runner-model-select').value;
+
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Memproses dengan ${activeModel}...</span>`;
+            out.innerHTML = `<div class="flex-1 flex flex-col items-center justify-center py-16 text-slate-400 gap-3">
+                <i class="fa-solid fa-wand-magic-sparkles fa-bounce text-3xl text-brand-500"></i>
+                <p class="text-xs font-medium">Sedang menghasilkan output terbaik untuk Anda...</p>
+            </div>`;
+
+            try {
+                let finalSystemPrompt = tool.prompt;
+                if (tool.type === 'image') {
+                    finalSystemPrompt += `\n\nPENTING: Karena ini adalah tool visual, berikan hasil berupa:\n1. **Konsep Visual & Komposisi**\n2. **Prompt Siap Pakai (Bahasa Inggris)** untuk generate gambar (Midjourney/Imagen/Gemini Image)\n3. **Sketsa / Ilustrasi SVG Sederhana** di dalam blok \`\`\`svg ... \`\`\` yang menggambarkan layout/ikon/komposisi secara visual dan rapi (gunakan ukuran viewBox="0 0 600 400").`;
+                }
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${state.apiKey}`;
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: userInput }] }],
+                        systemInstruction: { parts: [{ text: finalSystemPrompt }] }
+                    })
+                });
+
+                let data;
+                try { data = await response.json(); } catch (_) { throw new Error(`Respons API tidak valid (HTTP ${response.status}).`); }
+
+                if (!response.ok) {
+                    const errMsg = data?.error?.message || 'Gagal menghubungi API Gemini.';
+                    if (errMsg.toLowerCase().includes('quota') || errMsg.toLowerCase().includes('rate')) {
+                        throw new Error(`Kuota/Token pada model ${activeModel} habis. Silakan ganti pilihan Model AI di pojok kanan atas! (${errMsg})`);
+                    }
+                    throw new Error(errMsg);
+                }
+
+                const resultText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!resultText) throw new Error('Tidak ada respon teks dari model.');
+
+                state.lastOutputText = resultText;
+                let htmlOutput = DOMPurify.sanitize(marked.parse(resultText), { USE_PROFILES: { html: true } });
+
+                const svgMatch = resultText.match(/<svg[\s\S]*?<\/svg>/i);
+                if (svgMatch) {
+                    const safeSvg = DOMPurify.sanitize(svgMatch[0], { USE_PROFILES: { svg: true, svgFilters: true } });
+                    const svgBlob = new Blob([safeSvg], { type: 'image/svg+xml;charset=utf-8' });
+                    state.lastImageUrl = URL.createObjectURL(svgBlob);
+                    htmlOutput = `
+                        <div class="mb-5 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+                            <p class="text-[11px] font-bold text-slate-500 uppercase mb-2"><i class="fa-solid fa-image mr-1 text-brand-600"></i> Preview Visual Konsep</p>
+                            <div class="w-full rounded-xl overflow-hidden bg-white border border-slate-100 flex items-center justify-center p-2">${safeSvg}</div>
+                        </div>` + htmlOutput;
+                    document.getElementById('download-img-btn').classList.remove('hidden');
+                } else {
+                    document.getElementById('download-img-btn').classList.add('hidden');
+                }
+
+                out.innerHTML = htmlOutput;
+                document.getElementById('output-actions').classList.remove('hidden');
+                showToast('Berhasil diproses!', 'success');
+            } catch (err) {
+                out.innerHTML = `<div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+                    <p class="font-bold mb-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Terjadi Kesalahan</p>
+                    <p>${escapeHTML(err.message)}</p>
+                </div>`;
+                showToast('Gagal memproses permintaan.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>Proses Sekarang</span>`;
+            }
+        }
+
+        function copyOutput() {
+            if (!state.lastOutputText) return;
+            const ta = document.createElement('textarea');
+            ta.value = state.lastOutputText;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Hasil berhasil disalin!', 'success');
+        }
+
+        function downloadImage() {
+            if (!state.lastImageUrl) return;
+            const a = document.createElement('a');
+            a.href = state.lastImageUrl;
+            a.download = `visual-output-${Date.now()}.svg`;
+            a.click();
+        }
+
+        function togglePasswordVisibility(inputId) {
+            const el = document.getElementById(inputId);
+            el.type = el.type === 'password' ? 'text' : 'password';
+        }
+
+        async function testGeminiConnection() {
+            const key = document.getElementById('setting-api-key').value.trim() || state.apiKey;
+            const model = document.getElementById('setting-model').value || state.model;
+            if (!key) { showToast('Isi API Key Gemini terlebih dahulu.', 'warning'); return; }
+            showToast('Sedang menguji koneksi Gemini...', 'info');
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: 'Balas hanya: OK' }] }], generationConfig: { maxOutputTokens: 8 } })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+                if (!data?.candidates?.[0]?.content?.parts?.[0]?.text) throw new Error('API merespons tetapi tidak mengembalikan teks.');
+                showToast(`Koneksi Gemini berhasil (${model}).`, 'success');
+            } catch (err) {
+                showToast(`Test Gemini gagal: ${err.message || 'Periksa jaringan, API key, model, dan kuota.'}`, 'error');
+            }
+        }
+
+        function saveApiSettings() {
+            state.apiKey = document.getElementById('setting-api-key').value.trim();
+            state.model = document.getElementById('setting-model').value;
+            localStorage.setItem('aih_api_key', state.apiKey);
+            localStorage.setItem('aih_model', state.model);
+            updateApiStatusBadge();
+            showToast('Pengaturan API Key & Model berhasil disimpan!', 'success');
+        }
+
+        function changeOwnPassword() {
+            const oldPwd = document.getElementById('pwd-old').value;
+            const newPwd = document.getElementById('pwd-new').value;
+            const confirmPwd = document.getElementById('pwd-confirm').value;
+            if (oldPwd !== state.currentUser.password) { showToast('Password lama tidak sesuai!', 'error'); return; }
+            if (newPwd.length < 6) { showToast('Password baru minimal 6 karakter!', 'warning'); return; }
+            if (newPwd !== confirmPwd) { showToast('Konfirmasi password baru tidak cocok!', 'error'); return; }
+
+            const idx = state.users.findIndex(u => u.id === state.currentUser.id);
+            if (idx !== -1) {
+                state.users[idx].password = newPwd;
+                state.currentUser.password = newPwd;
+                localStorage.setItem('aih_session', JSON.stringify(state.currentUser));
+                persistState();
+                sbUpsertUser(state.users[idx]);
+            }
+            document.getElementById('pwd-old').value = '';
+            document.getElementById('pwd-new').value = '';
+            document.getElementById('pwd-confirm').value = '';
+            showToast('Password berhasil diperbarui!', 'success');
+        }
+
+        function renderAdminDashboard() {
+            if (!requireAdmin()) return;
+            const activeMembers = state.users.filter(u => u.role === 'member' && u.status === 'active');
+            document.getElementById('admin-stats-cards').innerHTML = `
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs font-semibold text-slate-400 uppercase">Total Member Aktif</p><p class="text-2xl font-extrabold text-slate-900 mt-1">${activeMembers.length}</p></div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs font-semibold text-slate-400 uppercase">Total Kategori</p><p class="text-2xl font-extrabold text-brand-600 mt-1">${state.categories.length}</p></div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs font-semibold text-slate-400 uppercase">Total AI Tools</p><p class="text-2xl font-extrabold text-emerald-600 mt-1">${state.tools.length}</p></div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><p class="text-xs font-semibold text-slate-400 uppercase">Model Default</p><p class="text-sm font-bold text-slate-800 mt-2 truncate">${escapeHTML(state.model)}</p></div>`;
+
+            const statsContainer = document.getElementById('admin-category-stats');
+            const totalActiveMembers = activeMembers.length;
+            const totalCategoryEnrollments = state.categories.reduce((sum, cat) => sum + activeMembers.filter(m => m.categories.includes(cat.id)).length, 0);
+
+            if (state.categories.length === 0) {
+                statsContainer.innerHTML = `<p class="text-sm text-slate-400 italic">Belum ada kategori yang dibuat.</p>`;
+                return;
+            }
+
+            statsContainer.innerHTML = state.categories.map(cat => {
+                const count = activeMembers.filter(m => m.categories.includes(cat.id)).length;
+                const sharePercent = totalCategoryEnrollments > 0 ? Math.round((count / totalCategoryEnrollments) * 100) : 0;
+                const penetrationPercent = totalActiveMembers > 0 ? Math.round((count / totalActiveMembers) * 100) : 0;
+                return `
+                    <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm mb-2">
+                            <span class="font-semibold text-slate-800">${escapeHTML(cat.name)}</span>
+                            <div class="flex items-center gap-2 text-xs">
+                                <span class="font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full">${count} / ${totalActiveMembers} Member Aktif</span>
+                                <span class="font-semibold text-slate-500">(${penetrationPercent}% penetrasi • ${sharePercent}% porsi)</span>
+                            </div>
+                        </div>
+                        <div class="w-full bg-slate-200/80 h-2.5 rounded-full overflow-hidden">
+                            <div class="bg-brand-600 h-full rounded-full transition-all duration-500" style="width: ${sharePercent}%"></div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function renderAdminCategoriesTable() {
+            if (!requireAdmin()) return;
+            document.getElementById('admin-categories-tbody').innerHTML = state.categories.map(cat => {
+                const toolCount = state.tools.filter(t => t.categories.includes(cat.id)).length;
+                const memCount = state.users.filter(u => u.role === 'member' && u.status === 'active' && u.categories.includes(cat.id)).length;
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHTML(cat.name)}</td>
+                        <td class="px-5 py-3.5 text-slate-500 text-xs">${escapeHTML(cat.desc)}</td>
+                        <td class="px-5 py-3.5 text-center font-medium">${toolCount}</td>
+                        <td class="px-5 py-3.5 text-center"><span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">${memCount}</span></td>
+                        <td class="px-5 py-3.5 text-right space-x-2">
+                            <button onclick="openCategoryModal('${escapeHTML(cat.id)}')" class="text-xs font-semibold text-brand-600 hover:underline">Edit</button>
+                            <button onclick="deleteCategory('${escapeHTML(cat.id)}')" class="text-xs font-semibold text-red-600 hover:underline">Hapus</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function openCategoryModal(id = '') {
+            if (!requireAdmin()) return;
+            document.getElementById('cat-id').value = id;
+            if (id) {
+                const cat = state.categories.find(c => c.id === id);
+                document.getElementById('cat-modal-title').textContent = 'Edit Kategori';
+                document.getElementById('cat-name').value = cat.name;
+                document.getElementById('cat-desc').value = cat.desc;
+            } else {
+                document.getElementById('cat-modal-title').textContent = 'Tambah Kategori';
+                document.getElementById('cat-name').value = '';
+                document.getElementById('cat-desc').value = '';
+            }
+            document.getElementById('category-modal').classList.remove('hidden');
+            document.getElementById('category-modal').classList.add('flex');
+        }
+        function closeCategoryModal() {
+            document.getElementById('category-modal').classList.add('hidden');
+            document.getElementById('category-modal').classList.remove('flex');
+        }
+        function saveCategory() {
+            if (!requireAdmin()) return;
+            const id = document.getElementById('cat-id').value;
+            const name = document.getElementById('cat-name').value.trim();
+            const desc = document.getElementById('cat-desc').value.trim();
+            if (!name) { showToast('Nama kategori wajib diisi!', 'warning'); return; }
+            if (state.categories.some(c => c.id !== id && c.name.trim().toLowerCase() === name.toLowerCase())) { showToast('Nama kategori sudah digunakan.', 'warning'); return; }
+
+            if (id) {
+                const cat = state.categories.find(c => c.id === id);
+                if (!cat) { showToast('Kategori tidak ditemukan.', 'error'); return; }
+                cat.name = name; cat.desc = desc;
+                sbUpsertCategory(cat);
+                showToast('Kategori diperbarui!', 'success');
+            } else {
+                const newCat = { id: 'cat_' + Date.now(), name, desc };
+                state.categories.push(newCat);
+                sbUpsertCategory(newCat);
+                showToast('Kategori baru ditambahkan!', 'success');
+            }
+            persistState();
+            closeCategoryModal();
+            renderAdminCategoriesTable();
+        }
+        function deleteCategory(id) {
+            if (!requireAdmin()) return;
+            showConfirm('Hapus Kategori', 'Yakin ingin menghapus kategori ini? Relasi pada tool dan member akan ikut dilepas.', () => {
+                state.categories = state.categories.filter(c => c.id !== id);
+                state.tools.forEach(t => t.categories = t.categories.filter(cid => cid !== id));
+                state.users.forEach(u => u.categories = u.categories.filter(cid => cid !== id));
+                persistState();
+                sbDeleteCategory(id);
+                renderAdminCategoriesTable();
+                showToast('Kategori dihapus.', 'info');
+            });
+        }
+
+        function renderAdminToolsTable() {
+            if (!requireAdmin()) return;
+            const q = (document.getElementById('admin-tool-search').value || '').toLowerCase();
+            const filtered = state.tools.filter(t => t.name.toLowerCase().includes(q) || t.num.includes(q));
+            document.getElementById('admin-tools-tbody').innerHTML = filtered.map(t => {
+                const catBadges = t.categories.map(cid => {
+                    const c = state.categories.find(x => x.id === cid);
+                    return c ? `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold mr-1 mb-1">${escapeHTML(c.name)}</span>` : '';
+                }).join('') || '<span class="text-xs text-slate-400 italic">Belum ada kategori</span>';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-5 py-3.5"><p class="font-bold text-slate-900">${escapeHTML(t.num)}. ${escapeHTML(t.name)}</p><p class="text-[11px] text-slate-400 truncate max-w-xs">${escapeHTML(t.desc)}</p></td>
+                        <td class="px-5 py-3.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.type === 'image' ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'}">${t.type === 'image' ? 'GAMBAR' : 'TEKS'}</span></td>
+                        <td class="px-5 py-3.5">${catBadges}</td>
+                        <td class="px-5 py-3.5 text-right"><button onclick="openToolModal(${t.id})" class="px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 hover:bg-brand-100 text-xs font-semibold transition">Edit Prompt & Kategori</button></td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function openToolModal(id) {
+            if (!requireAdmin()) return;
+            const tool = state.tools.find(t => t.id === id);
+            if (!tool) { showToast('Tool tidak ditemukan.', 'error'); return; }
+            document.getElementById('edit-tool-id').value = id;
+            document.getElementById('edit-tool-name').value = tool.name;
+            document.getElementById('edit-tool-type').value = tool.type;
+            document.getElementById('edit-tool-desc').value = tool.desc;
+            document.getElementById('edit-tool-prompt').value = tool.prompt;
+            document.getElementById('edit-tool-categories').innerHTML = state.categories.map(c => `
+                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer p-1">
+                    <input type="checkbox" value="${c.id}" class="tool-cat-check rounded text-brand-600" ${tool.categories.includes(c.id) ? 'checked' : ''}>
+                    <span>${escapeHTML(c.name)}</span>
+                </label>`).join('');
+            document.getElementById('tool-modal').classList.remove('hidden');
+            document.getElementById('tool-modal').classList.add('flex');
+        }
+        function closeToolModal() {
+            document.getElementById('tool-modal').classList.add('hidden');
+            document.getElementById('tool-modal').classList.remove('flex');
+        }
+        function saveToolChanges() {
+            if (!requireAdmin()) return;
+            const id = parseInt(document.getElementById('edit-tool-id').value);
+            const tool = state.tools.find(t => t.id === id);
+            if (!tool) { showToast('Tool tidak ditemukan.', 'error'); return; }
+            const newName = document.getElementById('edit-tool-name').value.trim();
+            if (!newName || !document.getElementById('edit-tool-desc').value.trim() || !document.getElementById('edit-tool-prompt').value.trim()) {
+                showToast('Nama, deskripsi, dan prompt wajib diisi.', 'warning'); return;
+            }
+            tool.name = newName;
+            tool.type = document.getElementById('edit-tool-type').value;
+            tool.desc = document.getElementById('edit-tool-desc').value.trim();
+            tool.prompt = document.getElementById('edit-tool-prompt').value;
+            tool.categories = Array.from(document.querySelectorAll('.tool-cat-check:checked')).map(cb => cb.value);
+            persistState();
+            sbUpsertTool(tool);
+            closeToolModal();
+            renderAdminToolsTable();
+            showToast('System Prompt & Kategori berhasil diupdate!', 'success');
+        }
+
+        function exportToolsJSON() {
+            if (!requireAdmin()) return;
+            try {
+                const blob = new Blob([JSON.stringify(state.tools, null, 2)], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `ai-tools-prompts-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('Data 40 tools & prompt berhasil di-export ke JSON!', 'success');
+            } catch (err) {
+                showToast('Gagal meng-export JSON: ' + err.message, 'error');
+            }
+        }
+
+        function importToolsJSON(event) {
+            if (!requireAdmin()) return;
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Format JSON harus berupa array daftar tools.');
+                    const ids = parsed.map(item => String(item?.id));
+                    const isValid = parsed.every(item => item && (typeof item.id === 'number' || typeof item.id === 'string') && typeof item.num === 'string' && typeof item.name === 'string' && item.name.trim() && typeof item.type === 'string' && ['text', 'image'].includes(item.type) && typeof item.icon === 'string' && typeof item.desc === 'string' && typeof item.prompt === 'string' && Array.isArray(item.categories) && item.categories.every(cid => state.categories.some(cat => cat.id === cid)));
+                    if (new Set(ids).size !== ids.length) throw new Error('ID tool harus unik.');
+                    if (!isValid) throw new Error('Setiap item wajib memiliki properti id, num, name, type, icon, desc, prompt, dan categories yang valid.');
+
+                    showConfirm('Import Tools & Prompt Massal', `Ditemukan ${parsed.length} tool di dalam file JSON. Data tools & prompt saat ini akan diperbarui sesuai isi file. Lanjutkan?`, () => {
+                        state.tools = parsed;
+                        persistState();
+                        parsed.forEach(t => sbUpsertTool(t));
+                        renderAdminToolsTable();
+                        if (typeof renderToolsGrid === 'function') renderToolsGrid();
+                        showToast(`Berhasil meng-import ${parsed.length} tools & prompt!`, 'success');
+                    });
+                } catch (err) {
+                    showToast('File JSON tidak valid: ' + err.message, 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function renderAdminMembersTable() {
+            if (!requireAdmin()) return;
+            const members = state.users.filter(u => u.role === 'member');
+            document.getElementById('admin-members-tbody').innerHTML = members.map(m => {
+                const badges = m.categories.map(cid => {
+                    const c = state.categories.find(x => x.id === cid);
+                    return c ? `<span class="inline-block px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 text-[10px] font-semibold mr-1 mb-1">${escapeHTML(c.name)}</span>` : '';
+                }).join('') || '<span class="text-xs text-slate-400 italic">Tidak ada akses</span>';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-5 py-3.5"><p class="font-bold text-slate-900">${escapeHTML(m.name)}</p><p class="text-xs text-slate-500">${escapeHTML(m.email)}</p></td>
+                        <td class="px-5 py-3.5"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${m.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">${m.status === 'active' ? 'AKTIF' : 'NONAKTIF'}</span></td>
+                        <td class="px-5 py-3.5">${badges}</td>
+                        <td class="px-5 py-3.5 text-right space-x-2">
+                            <button onclick="openMemberModal('${escapeHTML(m.id)}')" class="text-xs font-semibold text-brand-600 hover:underline">Edit / Reset Pwd</button>
+                            <button onclick="deleteMember('${escapeHTML(m.id)}')" class="text-xs font-semibold text-red-600 hover:underline">Hapus</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function openMemberModal(id = '') {
+            if (!requireAdmin()) return;
+            document.getElementById('mem-id').value = id;
+            const hint = document.getElementById('mem-pwd-hint');
+            let checkedCats = [];
+            if (id) {
+                const m = state.users.find(u => u.id === id);
+                document.getElementById('member-modal-title').textContent = 'Edit Member & Reset Password';
+                document.getElementById('mem-name').value = m.name;
+                document.getElementById('mem-email').value = m.email;
+                document.getElementById('mem-pwd').value = '';
+                document.getElementById('mem-status').value = m.status;
+                hint.classList.remove('hidden');
+                checkedCats = m.categories;
+            } else {
+                document.getElementById('member-modal-title').textContent = 'Tambah Member Baru';
+                document.getElementById('mem-name').value = '';
+                document.getElementById('mem-email').value = '';
+                document.getElementById('mem-pwd').value = 'member123';
+                document.getElementById('mem-status').value = 'active';
+                hint.classList.add('hidden');
+            }
+            document.getElementById('mem-categories-box').innerHTML = state.categories.map(c => `
+                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" value="${c.id}" class="mem-cat-check rounded text-brand-600" ${checkedCats.includes(c.id) ? 'checked' : ''}>
+                    <span>${escapeHTML(c.name)}</span>
+                </label>`).join('');
+            document.getElementById('member-modal').classList.remove('hidden');
+            document.getElementById('member-modal').classList.add('flex');
+        }
+        function closeMemberModal() {
+            document.getElementById('member-modal').classList.add('hidden');
+            document.getElementById('member-modal').classList.remove('flex');
+        }
+        function saveMember() {
+            if (!requireAdmin()) return;
+            const id = document.getElementById('mem-id').value;
+            const name = document.getElementById('mem-name').value.trim();
+            const email = document.getElementById('mem-email').value.trim();
+            const pwd = document.getElementById('mem-pwd').value.trim();
+            const status = document.getElementById('mem-status').value;
+            const cats = Array.from(document.querySelectorAll('.mem-cat-check:checked')).map(cb => cb.value);
+
+            if (!name || !email) { showToast('Nama dan email wajib diisi!', 'warning'); return; }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('Format email tidak valid.', 'warning'); return; }
+            if (state.users.some(u => u.id !== id && u.email.toLowerCase() === email.toLowerCase())) { showToast('Email sudah digunakan akun lain.', 'warning'); return; }
+            if (!id && pwd.length < 6) { showToast('Password member minimal 6 karakter.', 'warning'); return; }
+
+            if (id) {
+                const m = state.users.find(u => u.id === id);
+                if (!m) { showToast('Member tidak ditemukan.', 'error'); return; }
+                m.name = name; m.email = email; m.status = status; m.categories = cats;
+                if (pwd) m.password = pwd;
+                sbUpsertUser(m);
+                showToast('Data member diperbarui!', 'success');
+            } else {
+                const newUser = { id: 'u_' + Date.now(), name, email, password: pwd || 'member123', role: 'member', status, categories: cats };
+                state.users.push(newUser);
+                sbUpsertUser(newUser);
+                showToast('Member baru ditambahkan!', 'success');
+            }
+            persistState();
+            closeMemberModal();
+            renderAdminMembersTable();
+        }
+        function deleteMember(id) {
+            if (!requireAdmin()) return;
+            if (id === state.currentUser?.id) { showToast('Anda tidak dapat menghapus akun yang sedang login.', 'warning'); return; }
+            showConfirm('Hapus Member', 'Yakin ingin menghapus akun member ini?', () => {
+                state.users = state.users.filter(u => u.id !== id);
+                persistState();
+                sbDeleteUser(id);
+                renderAdminMembersTable();
+                showToast('Member dihapus.', 'info');
+            });
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
